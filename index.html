@@ -1,0 +1,1016 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AI Health Profile — Medical Museion</title>
+    <style>
+      :root {
+        font-family:
+          Inter,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+        color: #19221d;
+        background: #101713;
+        font-synthesis: none;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      button {
+        font: inherit;
+        cursor: pointer;
+      }
+      .app {
+        display: grid;
+        grid-template-columns: minmax(0, 1.7fr) minmax(370px, 0.8fr);
+        width: 100%;
+        min-height: 100vh;
+        min-height: 100dvh;
+        background: #fff;
+      }
+      .camera {
+        position: relative;
+        min-width: 0;
+        min-height: 100vh;
+        min-height: 100dvh;
+        background: #111915;
+        overflow: hidden;
+        isolation: isolate;
+      }
+      .video,
+      .face-overlay {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      .video {
+        display: none;
+        object-fit: contain; /* Preserve the full webcam image — no cropping or zoom. */
+        object-position: center;
+        transform: scaleX(-1);
+      }
+      .face-overlay {
+        pointer-events: none;
+      }
+      .camera-start {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: rgb(17 25 21 / 48%);
+        -webkit-backdrop-filter: blur(18px);
+        backdrop-filter: blur(18px);
+      }
+      .start-content {
+        display: grid;
+        justify-items: center;
+        gap: 28px;
+        text-align: center;
+      }
+      .start-title {
+        color: #fff;
+        font-size: clamp(36px, 7vw, 76px);
+        font-weight: 800;
+        letter-spacing: -0.05em;
+      }
+      .start-button {
+        padding: 16px 28px;
+        border: 0;
+        border-radius: 12px;
+        background: #ebf9ee;
+        color: #173a22;
+        font-size: 16px;
+        font-weight: 750;
+        box-shadow: 0 12px 34px #0003;
+      }
+      .start-button:hover {
+        background: #d1f4da;
+      }
+      .start-button:disabled {
+        opacity: 0.7;
+        cursor: wait;
+      }
+      .panel {
+        padding: clamp(21px, 2.3vw, 38px) clamp(22px, 2.45vw, 42px) 24px;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        height: 100vh;
+        height: 100dvh;
+        overflow-y: auto;
+        background: #fafbf9;
+        border-left: 1px solid #e6ebe6;
+      }
+      .panel-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: clamp(22px, 3.3vh, 38px);
+      }
+      h1 {
+        margin: 0;
+        color: #17251e;
+        font-size: clamp(25px, 2.1vw, 34px);
+        font-weight: 800;
+        letter-spacing: -0.045em;
+        line-height: 1.08;
+      }
+      .stop-button {
+        padding: 9px 13px;
+        border: 1px solid #d8e2d9;
+        border-radius: 9px;
+        background: transparent;
+        color: #4d6053;
+        font-size: 13px;
+        font-weight: 650;
+        white-space: nowrap;
+      }
+      .stop-button:hover {
+        background: #eaf0e9;
+      }
+      .hidden {
+        display: none !important;
+      }
+      .field {
+        padding: 0 0 clamp(17px, 2.4vh, 26px);
+        margin: 0 0 clamp(18px, 2.6vh, 30px);
+        border-bottom: 1px solid #e5eae4;
+      }
+      .field:last-of-type {
+        border-bottom: none;
+        margin-bottom: 0;
+      }
+      .field-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 16px;
+        margin-bottom: 18px;
+      }
+      h2 {
+        margin: 0;
+        font-size: clamp(19px, 1.5vw, 23px);
+        font-weight: 750;
+        letter-spacing: -0.03em;
+      }
+      .reading {
+        font-size: 23px;
+        font-weight: 790;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.04em;
+        text-align: right;
+        white-space: nowrap;
+      }
+      .track {
+        position: relative;
+        height: 7px;
+        border-radius: 100px;
+        background: #dfe7e0;
+        margin: 0 10px;
+      }
+      .fill {
+        position: absolute;
+        top: 0;
+        left: 0;
+        height: 100%;
+        width: 0%;
+        border-radius: 100px;
+        background: #68a67a;
+        transition: width 0.32s ease;
+      }
+      .thumb {
+        position: absolute;
+        top: 50%;
+        left: 0%;
+        width: 23px;
+        height: 23px;
+        border-radius: 50%;
+        background: #236e46;
+        border: 4px solid white;
+        box-shadow: 0 1px 7px #082d1c45;
+        transform: translate(-50%, -50%);
+        transition: left 0.32s ease;
+        opacity: 0;
+      }
+      .field.ready .thumb {
+        opacity: 1;
+      }
+      .endpoints {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        margin: 13px 0 0;
+        color: #53645a;
+        font-size: 13px;
+        font-weight: 650;
+      }
+      .gender-endpoints {
+        font-size: clamp(16px, 1.28vw, 19px);
+        font-weight: 800;
+        color: #203c2b;
+        margin-top: 22px;
+      }
+      .emotion-visual {
+        position: relative;
+        width: min(100%, 300px);
+        margin: 6px auto 0;
+        transform-origin: 50% 75%;
+      }
+      .emotion-arc {
+        display: block;
+        width: 100%;
+        overflow: visible;
+      }
+      .emotion-segment {
+        fill: none;
+        stroke-width: 18;
+        stroke-linecap: round;
+        opacity: 0.22;
+        transition:
+          opacity 0.25s ease,
+          stroke-width 0.25s ease,
+          filter 0.25s ease;
+      }
+      .emotion-segment[data-emotion="angry"] { stroke: #e76d5b; }
+      .emotion-segment[data-emotion="disgust"] { stroke: #65a58b; }
+      .emotion-segment[data-emotion="fear"] { stroke: #9b79bd; }
+      .emotion-segment[data-emotion="happy"] { stroke: #efb83f; }
+      .emotion-segment[data-emotion="sad"] { stroke: #668fc4; }
+      .emotion-segment[data-emotion="surprise"] { stroke: #df79a6; }
+      .emotion-segment.is-active {
+        stroke-width: 23;
+        opacity: 1;
+        filter: drop-shadow(0 2px 5px #26382d55);
+      }
+      .emotion-current {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 3px;
+        margin-top: -3px;
+        color: #24382b;
+      }
+      .emotion-current output:first-child {
+        font-size: clamp(21px, 2vw, 28px);
+        font-weight: 800;
+        line-height: 1.1;
+        text-transform: capitalize;
+      }
+      .emotion-score {
+        color: #64756a;
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+      }
+      .emotion-visual.is-strong {
+        animation: emotion-shake 0.16s ease-in-out infinite alternate;
+      }
+      @keyframes emotion-shake {
+        from { transform: translateX(-2px) rotate(-0.5deg); }
+        to { transform: translateX(2px) rotate(0.5deg); }
+      }
+      /* Gender is intentionally a left/right visual classification, never a percent label. */
+      .gender-track {
+        background: linear-gradient(
+          90deg,
+          #c9dce7 0%,
+          #c9dce7 49.7%,
+          #e7d1dc 50.3%,
+          #e7d1dc 100%
+        );
+        height: 10px;
+      }
+      .gender-track::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: -11px;
+        width: 2px;
+        height: 32px;
+        background: #455249;
+        border-radius: 2px;
+        transform: translateX(-50%);
+        opacity: 0.75;
+        pointer-events: none;
+      }
+      .gender-track .fill {
+        left: 50%;
+        width: 0%;
+        background: #497b9d;
+      }
+      .gender-track.is-female .fill {
+        background: #ab658a;
+      }
+      .gender-track .thumb {
+        background: #203c2b;
+        z-index: 1;
+      }
+      .gender-endpoints {
+        margin-top: 18px;
+      }
+      .experimental-label {
+        align-self: center;
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.055em;
+        text-transform: uppercase;
+        color: #667d6c;
+        border: 1px solid #d6e3d8;
+        border-radius: 5px;
+        padding: 4px 6px;
+      }
+      .field-title-with-tag {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .experimental-fill {
+        background: #91a9a1;
+      }
+      .experimental-thumb {
+        background: #50766b;
+      }
+      .experimental-footnote {
+        margin-top: 1px;
+        padding-top: 8px;
+        color: #63746b;
+      }
+      .experimental-footnote strong {
+        color: #3a4d40;
+      }
+      .subtle-note {
+        margin-top: auto;
+        padding-top: 16px;
+        font-size: 12px;
+        color: #7f8c81;
+        line-height: 1.45;
+      }
+      .message {
+        margin: 0 0 22px;
+        color: #576d5e;
+        font-size: 13px;
+        line-height: 1.5;
+      }
+      .message:empty {
+        display: none;
+      }
+      @media (max-width: 960px) {
+        .app {
+          grid-template-columns: minmax(0, 1.3fr) minmax(325px, 0.8fr);
+        }
+        .panel {
+          padding: 28px 23px;
+        }
+        .panel-header {
+          margin-bottom: 32px;
+        }
+      }
+      @media (max-width: 710px) {
+        .app {
+          display: flex;
+          flex-direction: column;
+        }
+        .camera {
+          min-height: 0;
+          height: min(65vh, 590px);
+          height: min(65dvh, 590px);
+        }
+        .panel {
+          flex: 1;
+          height: auto;
+          overflow-y: visible;
+          border-left: 0;
+        }
+        .panel-header {
+          margin-bottom: 30px;
+        }
+        .field {
+          margin-bottom: 24px;
+          padding-bottom: 23px;
+        }
+        .subtle-note {
+          margin-top: 15px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .fill,
+        .thumb,
+        .emotion-segment {
+          transition: none;
+        }
+        .emotion-visual.is-strong { animation: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="app">
+      <section class="camera" id="camera" aria-label="Webcam view">
+        <video class="video" id="video" autoplay muted playsinline></video>
+        <canvas class="face-overlay" id="overlay" aria-hidden="true"></canvas>
+      </section>
+      <section class="panel" aria-label="Live AI attributes">
+        <header class="panel-header">
+          <h1>AI HEALTH PROFILE</h1>
+          <button class="stop-button hidden" id="stop" type="button">
+            Back to start
+          </button>
+        </header>
+        <p class="message" id="message" role="status" aria-live="polite"></p>
+        <section class="field" data-field="age" aria-label="Age">
+          <div class="field-head">
+            <h2>Age</h2>
+            <output class="reading" id="age-value">—</output>
+          </div>
+          <div
+            class="track"
+            role="meter"
+            id="age-meter"
+            aria-label="AI estimated age"
+            aria-valuemin="1"
+            aria-valuemax="100"
+            aria-valuetext="Unavailable"
+          >
+            <div class="fill" id="age-fill"></div>
+            <div class="thumb" id="age-thumb"></div>
+          </div>
+          <div class="endpoints"><span>1</span><span>100</span></div>
+        </section>
+        <section class="field" data-field="gender" aria-label="Gender">
+          <div class="field-head"><h2>Gender</h2></div>
+          <div
+            class="track gender-track"
+            role="meter"
+            id="gender-meter"
+            aria-label="AI visual gender classification from male to female"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuetext="Unavailable"
+          >
+            <div class="fill" id="gender-fill"></div>
+            <div class="thumb" id="gender-thumb"></div>
+          </div>
+          <div class="endpoints gender-endpoints">
+            <span>Male</span><span>Female</span>
+          </div>
+        </section>
+
+        <section
+          class="field"
+          data-field="height"
+          aria-label="Experimental height guess"
+        >
+          <div class="field-head">
+            <div class="field-title-with-tag">
+              <h2>Height</h2>
+              <span class="experimental-label">Simulation</span>
+            </div>
+            <output class="reading" id="height-value">—</output>
+          </div>
+          <div
+            class="track"
+            role="meter"
+            id="height-meter"
+            aria-label="Illustrative simulated height guess"
+            aria-valuemin="140"
+            aria-valuemax="210"
+            aria-valuetext="Unavailable"
+          >
+            <div class="fill experimental-fill" id="height-fill"></div>
+            <div class="thumb experimental-thumb" id="height-thumb"></div>
+          </div>
+          <div class="endpoints"><span>140 cm</span><span>210 cm</span></div>
+        </section>
+        <section class="field" aria-label="AI facial expression reading">
+          <div class="field-head"><h2>Expression reading</h2></div>
+          <div class="emotion-visual" id="emotion-visual">
+            <svg class="emotion-arc" viewBox="0 0 240 138" aria-hidden="true">
+              <path class="emotion-segment" data-emotion="angry" d="M 20 119.30 A 100 100 0 0 1 33.05 70.61" />
+              <path class="emotion-segment" data-emotion="disgust" d="M 33.75 69.40 A 100 100 0 0 1 69.40 33.75" />
+              <path class="emotion-segment" data-emotion="fear" d="M 70.61 33.05 A 100 100 0 0 1 119.30 20" />
+              <path class="emotion-segment" data-emotion="happy" d="M 120.70 20 A 100 100 0 0 1 169.39 33.05" />
+              <path class="emotion-segment" data-emotion="sad" d="M 170.60 33.75 A 100 100 0 0 1 206.25 69.40" />
+              <path class="emotion-segment" data-emotion="surprise" d="M 206.95 70.61 A 100 100 0 0 1 220 119.30" />
+            </svg>
+            <div class="emotion-current" role="meter" id="emotion-meter" aria-label="Highest-scoring facial expression" aria-valuemin="0" aria-valuemax="100" aria-valuetext="Waiting for a face">
+              <output id="emotion-value">—</output>
+              <output class="emotion-score" id="emotion-score">Waiting for a face</output>
+            </div>
+          </div>
+        </section>
+        <p class="subtle-note experimental-footnote">
+          <strong>Height is an illustrative simulation</strong> based on
+          camera-visible face proportions, not a real measurement. Other
+          outputs are AI estimates, not medical or identity assessments.
+        </p>
+      </section>
+    </main>
+    <div class="camera-start" id="camera-start">
+      <div class="start-content">
+        <h1 class="start-title">How does AI see you?</h1>
+        <button id="start" class="start-button" type="button">
+          Start
+        </button>
+      </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/@vladmandic/human@3.3.6/dist/human.js"></script>
+    <script>
+      "use strict";
+      const $ = (id) => document.getElementById(id);
+      const video = $("video");
+      const camera = $("camera");
+      const overlay = $("overlay");
+      const ctx = overlay.getContext("2d");
+      const emotionNames = [
+        "angry",
+        "disgust",
+        "fear",
+        "happy",
+        "sad",
+        "surprise",
+      ];
+      let human = null;
+      let stream = null;
+      let running = false;
+      let busy = false;
+      let lastFrame = 0;
+      let lastFaceTime = 0;
+      let smooth = { age: null, gender: null, height: null };
+      let smoothEmotions = Object.fromEntries(
+        emotionNames.map((name) => [name, null]),
+      );
+      let smoothBox = null;
+      let session = 0;
+
+      const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+      const isNumber = (value) =>
+        typeof value === "number" && Number.isFinite(value);
+      const validScore = (value) => isNumber(value) && value >= 0 && value <= 1;
+      const message = (text = "") => {
+        $("message").textContent = text;
+      };
+
+      function updateScale(
+        name,
+        rawValue,
+        format,
+        smoothing = 0.4,
+        min = 0,
+        max = 100,
+      ) {
+        const field = document.querySelector(`[data-field="${name}"]`);
+        const meter = $(`${name}-meter`);
+        if (!isNumber(rawValue)) {
+          smooth[name] = null;
+          field.classList.remove("ready");
+          $(`${name}-fill`).style.width = "0%";
+          $(`${name}-thumb`).style.left = "0%";
+          $(`${name}-value`).textContent = "—";
+          meter.removeAttribute("aria-valuenow");
+          meter.setAttribute("aria-valuetext", "Unavailable");
+          return;
+        }
+        const value = clamp(rawValue, min, max);
+        smooth[name] =
+          smooth[name] === null
+            ? value
+            : smooth[name] * (1 - smoothing) + value * smoothing;
+        const current = smooth[name];
+        const pct = ((current - min) / (max - min)) * 100;
+        field.classList.add("ready");
+        $(`${name}-fill`).style.width = `${pct}%`;
+        $(`${name}-thumb`).style.left = `${pct}%`;
+        const text = format(current);
+        $(`${name}-value`).textContent = text;
+        meter.setAttribute("aria-valuenow", String(Math.round(current)));
+        meter.setAttribute("aria-valuetext", text);
+      }
+
+      function updateGender(rawPosition) {
+        const field = document.querySelector('[data-field="gender"]');
+        const meter = $("gender-meter");
+        const track = meter;
+        if (!isNumber(rawPosition)) {
+          smooth.gender = null;
+          field.classList.remove("ready");
+          track.classList.remove("is-female");
+          $("gender-fill").style.width = "0%";
+          $("gender-fill").style.left = "50%";
+          $("gender-thumb").style.left = "50%";
+          meter.removeAttribute("aria-valuenow");
+          meter.setAttribute("aria-valuetext", "Unavailable");
+          return;
+        }
+        const value = clamp(rawPosition, 0, 100);
+        smooth.gender =
+          smooth.gender === null ? value : smooth.gender * 0.55 + value * 0.45;
+        const position = smooth.gender;
+        field.classList.add("ready");
+        track.classList.toggle("is-female", position >= 50);
+        // Colored span grows outward from the central 50/50 divider.
+        $("gender-fill").style.left = `${Math.min(position, 50)}%`;
+        $("gender-fill").style.width = `${Math.abs(position - 50)}%`;
+        $("gender-thumb").style.left = `${position}%`;
+        meter.setAttribute("aria-valuenow", String(Math.round(position)));
+        meter.setAttribute(
+          "aria-valuetext",
+          position < 45
+            ? "Toward male"
+            : position > 55
+              ? "Toward female"
+              : "Near the middle",
+        );
+      }
+
+      // A playful, deterministic visualization driven by actual detector geometry.
+      // IMPORTANT: no scientifically valid height can be derived from a face box.
+      // These are deliberately labelled simulations and are not actual model measurements.
+      function experimentalBodyGuesses(face) {
+        let box = null;
+        if (
+          Array.isArray(face.boxRaw) &&
+          face.boxRaw.length >= 4 &&
+          face.boxRaw.slice(0, 4).every(isNumber)
+        ) {
+          box = face.boxRaw;
+        } else if (
+          Array.isArray(face.box) &&
+          face.box.length >= 4 &&
+          face.box.slice(0, 4).every(isNumber) &&
+          video.videoWidth &&
+          video.videoHeight
+        ) {
+          box = [
+            face.box[0] / video.videoWidth,
+            face.box[1] / video.videoHeight,
+            face.box[2] / video.videoWidth,
+            face.box[3] / video.videoHeight,
+          ];
+        }
+        if (
+          !box ||
+          box[2] <= 0 ||
+          box[3] <= 0 ||
+          !video.videoWidth ||
+          !video.videoHeight
+        )
+          return null;
+        const aspect = clamp(
+          (box[2] * video.videoWidth) / (box[3] * video.videoHeight),
+          0.55,
+          1.35,
+        );
+        const apparentSize = clamp(Math.sqrt(box[2] * box[3]), 0.12, 0.75);
+        // Educational mapping only. Responds to face-box shape and apparent size.
+        return {
+          height: clamp(
+            171 + (aspect - 0.9) * 28 + (apparentSize - 0.32) * 30,
+            140,
+            210,
+          ),
+        };
+      }
+
+      function updateEmotions(faceEmotions) {
+        const estimates =
+          Array.isArray(faceEmotions) && faceEmotions.length > 0
+            ? faceEmotions
+            : null;
+        const visual = $("emotion-visual");
+        const meter = $("emotion-meter");
+        const valueOutput = $("emotion-value");
+        const scoreOutput = $("emotion-score");
+        const segments = document.querySelectorAll(".emotion-segment");
+
+        if (!estimates) {
+          for (const name of emotionNames) smoothEmotions[name] = null;
+          segments.forEach((segment) => segment.classList.remove("is-active"));
+          visual.classList.remove("is-strong");
+          valueOutput.textContent = "—";
+          scoreOutput.textContent = "Waiting for a face";
+          meter.removeAttribute("aria-valuenow");
+          meter.setAttribute("aria-valuetext", "Waiting for a face");
+          return;
+        }
+
+        const scores = new Map();
+        for (const item of estimates) {
+          if (
+            item &&
+            typeof item.emotion === "string" &&
+            validScore(item.score)
+          ) {
+            scores.set(item.emotion.toLowerCase(), item.score * 100);
+          }
+        }
+        let leader = null;
+        let leaderScore = -1;
+        for (const name of emotionNames) {
+          const score = scores.get(name) ?? 0;
+          smoothEmotions[name] =
+            smoothEmotions[name] === null
+              ? score
+              : smoothEmotions[name] * 0.6 + score * 0.4;
+          if (smoothEmotions[name] > leaderScore) {
+            leader = name;
+            leaderScore = smoothEmotions[name];
+          }
+        }
+
+        segments.forEach((segment) => {
+          segment.classList.toggle(
+            "is-active",
+            segment.dataset.emotion === leader,
+          );
+        });
+        const label = leader[0].toUpperCase() + leader.slice(1);
+        const roundedScore = Math.round(leaderScore);
+        valueOutput.textContent = label;
+        scoreOutput.textContent = `${roundedScore}% model score`;
+        meter.setAttribute("aria-valuenow", String(roundedScore));
+        meter.setAttribute("aria-valuetext", `${label}, ${roundedScore}% model score`);
+        visual.classList.toggle("is-strong", leaderScore >= 70);
+      }
+
+      function resetReadings() {
+        updateScale("age", null, () => "—");
+        updateGender(null);
+        updateEmotions(null);
+        updateScale("height", null, () => "—", 0.3, 140, 210);
+        smoothBox = null;
+      }
+
+      // Canvas covers the whole camera panel while the uncropped video is fitted inside it.
+      // Box coordinates are mapped into the letterboxed video area, then mirrored to match the selfie view.
+      function resizeOverlay() {
+        const rect = camera.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const desiredWidth = Math.round(rect.width * dpr);
+        const desiredHeight = Math.round(rect.height * dpr);
+        if (
+          overlay.width !== desiredWidth ||
+          overlay.height !== desiredHeight
+        ) {
+          overlay.width = desiredWidth;
+          overlay.height = desiredHeight;
+        }
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { width: rect.width, height: rect.height };
+      }
+
+      function drawFaceBox(face) {
+        const { width: areaWidth, height: areaHeight } = resizeOverlay();
+        ctx.clearRect(0, 0, areaWidth, areaHeight);
+        if (!face || !video.videoWidth || !video.videoHeight) {
+          smoothBox = null;
+          return;
+        }
+        let sourceBox = null;
+        if (
+          Array.isArray(face.boxRaw) &&
+          face.boxRaw.length >= 4 &&
+          face.boxRaw.slice(0, 4).every(isNumber)
+        ) {
+          sourceBox = face.boxRaw.slice(0, 4); // normalized coordinates (Human API)
+        } else if (
+          Array.isArray(face.box) &&
+          face.box.length >= 4 &&
+          face.box.slice(0, 4).every(isNumber)
+        ) {
+          sourceBox = [
+            face.box[0] / video.videoWidth,
+            face.box[1] / video.videoHeight,
+            face.box[2] / video.videoWidth,
+            face.box[3] / video.videoHeight,
+          ];
+        }
+        if (!sourceBox) return;
+        const [nx, ny, nw, nh] = sourceBox;
+        const scale = Math.min(
+          areaWidth / video.videoWidth,
+          areaHeight / video.videoHeight,
+        );
+        const videoWidth = video.videoWidth * scale;
+        const videoHeight = video.videoHeight * scale;
+        const offsetX = (areaWidth - videoWidth) / 2;
+        const offsetY = (areaHeight - videoHeight) / 2;
+        // Bring the frame in towards the visible face rather than the outer camera region.
+        const insetX = nw * 0.065;
+        const insetY = nh * 0.065;
+        const box = {
+          x: offsetX + (1 - nx - nw + insetX) * videoWidth,
+          y: offsetY + (ny + insetY) * videoHeight,
+          w: (nw - 2 * insetX) * videoWidth,
+          h: (nh - 2 * insetY) * videoHeight,
+        };
+        if (!(box.w > 0 && box.h > 0)) return;
+        if (smoothBox) {
+          for (const key of ["x", "y", "w", "h"])
+            smoothBox[key] = smoothBox[key] * 0.55 + box[key] * 0.45;
+        } else smoothBox = box;
+        const { x, y, w, h } = smoothBox;
+        const corner = Math.min(26, w * 0.22, h * 0.22);
+        ctx.strokeStyle = "#98f0b1";
+        ctx.lineWidth = 3.5;
+        ctx.lineCap = "round";
+        const corners = [
+          [
+            [x + corner, y],
+            [x, y],
+            [x, y + corner],
+          ],
+          [
+            [x + w - corner, y],
+            [x + w, y],
+            [x + w, y + corner],
+          ],
+          [
+            [x, y + h - corner],
+            [x, y + h],
+            [x + corner, y + h],
+          ],
+          [
+            [x + w - corner, y + h],
+            [x + w, y + h],
+            [x + w, y + h - corner],
+          ],
+        ];
+        for (const points of corners) {
+          ctx.beginPath();
+          ctx.moveTo(...points[0]);
+          ctx.lineTo(...points[1]);
+          ctx.lineTo(...points[2]);
+          ctx.stroke();
+        }
+      }
+
+      function showDetection(result) {
+        const face = result?.face?.[0] || null;
+        drawFaceBox(face);
+        if (!face) {
+          if (Date.now() - lastFaceTime > 750) {
+            resetReadings();
+            message("No face detected");
+          }
+          return;
+        }
+        lastFaceTime = Date.now();
+        message();
+        const age =
+          isNumber(face.age) && face.age >= 0 ? clamp(face.age, 1, 100) : null;
+        updateScale(
+          "age",
+          age,
+          (value) => String(Math.round(value)),
+          0.4,
+          1,
+          100,
+        );
+        // Human's genderScore measures confidence in a visual label, not biological sex or gender identity.
+        const label =
+          typeof face.gender === "string" ? face.gender.toLowerCase() : "";
+        const confidence = validScore(face.genderScore)
+          ? face.genderScore
+          : null;
+        const femalePosition =
+          confidence === null
+            ? null
+            : label === "female"
+              ? confidence * 100
+              : label === "male"
+                ? (1 - confidence) * 100
+                : null;
+        updateGender(femalePosition);
+        updateEmotions(face.emotion);
+        const guesses = experimentalBodyGuesses(face);
+        updateScale(
+          "height",
+          guesses?.height ?? null,
+          (value) => `${Math.round(value)} cm`,
+          0.27,
+          140,
+          210,
+        );
+      }
+
+      function stopCamera() {
+        running = false;
+        session++;
+        $("camera-start").classList.remove("hidden");
+        $("start").disabled = false;
+        $("stop").classList.add("hidden");
+        drawFaceBox(null);
+        resetReadings();
+        message();
+      }
+
+      $("start").addEventListener("click", async () => {
+        if (running || busy) return;
+        const currentSession = ++session;
+        busy = true;
+        $("start").disabled = true;
+        try {
+          if (!window.Human || !window.Human.Human)
+            throw new Error(
+              "AI library unavailable. Check your internet connection.",
+            );
+          if (!navigator.mediaDevices?.getUserMedia)
+            throw new Error(
+              "Open this page via localhost or HTTPS and allow camera access.",
+            );
+          message("Requesting camera…");
+          if (!stream) {
+            stream = await navigator.mediaDevices.getUserMedia({
+              audio: false,
+              video: {
+                facingMode: "user",
+                width: { ideal: 1280 },
+                height: { ideal: 720 },
+              },
+            });
+          }
+          if (session !== currentSession) return;
+          video.srcObject = stream;
+          video.style.display = "block";
+          await video.play();
+          message("Loading AI models…");
+          if (!human) {
+            human = new Human.Human({
+              backend: "webgl",
+              modelBasePath:
+                "https://vladmandic.github.io/human-models/models/",
+              debug: false,
+              filter: { enabled: true, equalization: false, flip: false },
+              face: {
+                enabled: true,
+                detector: { enabled: true, rotation: false },
+                mesh: { enabled: false },
+                iris: { enabled: false },
+                description: { enabled: true },
+                emotion: { enabled: true, minConfidence: 0 },
+                attention: { enabled: false },
+                antispoof: { enabled: false },
+                liveness: { enabled: false },
+              },
+              body: { enabled: false },
+              hand: { enabled: false },
+              object: { enabled: false },
+              gesture: { enabled: false },
+              segmentation: { enabled: false },
+            });
+            await human.load();
+            await human.warmup();
+          }
+          if (session !== currentSession) return;
+          resizeOverlay();
+          running = true;
+          $("camera-start").classList.add("hidden");
+          $("stop").classList.remove("hidden");
+          message();
+          requestAnimationFrame(loop);
+        } catch (error) {
+          console.error(error);
+          message(`Could not start: ${error.message || error}`);
+          stopCamera();
+          message(`Could not start: ${error.message || error}`);
+        } finally {
+          busy = false;
+        }
+      });
+
+      $("stop").addEventListener("click", stopCamera);
+      async function loop(t) {
+        if (!running) return;
+        requestAnimationFrame(loop);
+        if (busy || t - lastFrame < 165 || video.readyState < 2) return;
+        lastFrame = t;
+        const activeSession = session;
+        busy = true;
+        try {
+          const result = await human.detect(video);
+          if (running && session === activeSession) showDetection(result);
+        } catch (error) {
+          console.error("AI detection error:", error);
+          if (running) message(`Analysis error: ${error.message || error}`);
+        } finally {
+          busy = false;
+        }
+      }
+      window.addEventListener("resize", () => {
+        if (running) drawFaceBox(null);
+      });
+      window.addEventListener("beforeunload", () => {
+        if (stream) stream.getTracks().forEach((track) => track.stop());
+      });
+      resetReadings();
+    </script>
+  </body>
+</html>
